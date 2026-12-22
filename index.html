@@ -1,0 +1,1718 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>I Love you, Darina ♥</title>
+  <meta name="description" content="Розовая анимация сердца из частиц для Darina" />
+  <meta name="theme-color" content="#0f0008" />
+  <meta property="og:title" content="I Love you, Darina ♥" />
+  <meta property="og:description" content="Неоновое сердце из частиц-надписей" />
+  <meta property="og:type" content="website" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230f0008'/%3E%3Cpath d='M32 52C14 39 8 29 8 20.5 8 13.5 13.6 8 20.5 8c4.4 0 8.5 2.3 11.5 6.1C35 10.3 39.1 8 43.5 8 50.4 8 56 13.5 56 20.5 56 29 50 39 32 52z' fill='%23f472b6'/%3E%3C/svg%3E" />
+  <style>
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #0f0008;
+      touch-action: manipulation;
+      user-select: none;
+      -webkit-user-select: none;
+      font-family: Consolas, "Cascadia Mono", "Lucida Console", "DejaVu Sans Mono", monospace;
+    }
+
+    canvas {
+      display: block;
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      height: 100dvh;
+    }
+
+    .controls {
+      position: fixed;
+      right: max(14px, env(safe-area-inset-right));
+      bottom: max(14px, env(safe-area-inset-bottom));
+      display: flex;
+      gap: 8px;
+      z-index: 10;
+      opacity: 0.28;
+      transition: opacity 0.25s ease;
+    }
+
+    .controls:hover,
+    .controls:focus-within,
+    body.show-ui .controls {
+      opacity: 0.92;
+    }
+
+    .btn {
+      appearance: none;
+      border: 1px solid rgba(251, 207, 232, 0.28);
+      background: rgba(15, 0, 8, 0.55);
+      color: #fbcfe8;
+      border-radius: 999px;
+      width: 38px;
+      height: 38px;
+      display: grid;
+      place-items: center;
+      font-size: 15px;
+      cursor: pointer;
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      transition: transform 0.15s ease, background 0.2s ease, border-color 0.2s ease;
+    }
+
+    .btn:hover {
+      background: rgba(219, 39, 119, 0.28);
+      border-color: rgba(251, 207, 232, 0.65);
+      transform: scale(1.06);
+    }
+
+    .btn:active {
+      transform: scale(0.95);
+    }
+
+    .fps {
+      position: fixed;
+      left: max(16px, env(safe-area-inset-left));
+      top: max(12px, env(safe-area-inset-top));
+      color: rgba(255, 185, 220, 0.9);
+      font-size: 12px;
+      letter-spacing: 0.02em;
+      pointer-events: none;
+      z-index: 10;
+      display: none;
+      text-shadow: 0 1px 6px rgba(0, 0, 0, 0.9);
+    }
+
+    .fps.visible {
+      display: block;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="c" aria-label="Анимация розового сердца из частиц для Darina"></canvas>
+  <div id="fps" class="fps"></div>
+  <div class="controls" aria-label="Управление">
+    <button id="btnPause" class="btn" type="button" title="Пауза / Продолжить (P)" aria-label="Пауза">❚❚</button>
+    <button id="btnRestart" class="btn" type="button" title="Сначала (Space)" aria-label="Сначала">↻</button>
+    <button id="btnFull" class="btn" type="button" title="Полный экран (F)" aria-label="Полный экран">⛶</button>
+  </div>
+
+  <script>
+    (() => {
+      "use strict";
+
+      // ──────────────────────────────────────────────────────────────
+      // Конфигурация (полностью соответствует love.py)
+      // ──────────────────────────────────────────────────────────────
+      const CFG = {
+        PARTICLE_TEXT: "I Love You",
+        PARTICLE_ALT_TEXT: "♥",
+        PARTICLE_ALT_SHARE: 0.10,
+        TITLE_LINES: ["I Love you", "Darina"],
+        TITLE_WIDTH: 0.56,
+
+        PARTICLE_FONTS: 'Consolas, "Cascadia Mono", "Lucida Console", "DejaVu Sans Mono", "Liberation Mono", "Courier New", monospace',
+        TITLE_FONTS: 'Georgia, Cambria, Constantia, "Palatino Linotype", "Book Antiqua", "Liberation Serif", "Times New Roman", serif',
+
+        BG_COLOR: "#0f0008",
+        C_INDIGO: "#500724",
+        C_VIOLET: "#db2777",
+        C_BRIGHT: "#f472b6",
+        C_LIGHT: "#fbcfe8",
+        C_CORE: "#fff1f5",
+        C_ACCENT: "#ff4fa3",
+
+        T_TOTAL: 16.0,
+        T_COMET_IN: [0.15, 1.5],
+        T_DRAW: [1.5, 6.0],
+        T_MEET_WAVE: 0.75,
+        T_FILL: [6.0, 9.6],
+        DRAW_END_SPEED: 0.4,
+        T_PULSE_IN: [6.8, 8.6],
+        T_TITLE_IN: [10.0, 11.5],
+        T_SHINE: [11.1, 12.4],
+        T_SPARKS: [10.0, 13.2],
+        T_TITLE_OUT: [12.85, 13.5],
+        T_DISSOLVE: [13.0, 14.9],
+        T_FADE_OUT: [14.4, 16.0],
+        LOOP: true,
+        LOOP_PAUSE: 0.8,
+
+        HEART_HEIGHT: 0.60,
+        HEART_MAX_WIDTH: 0.90,
+        HEART_Y_SHIFT: 0.0,
+        N_OUTLINE: 950,
+        N_FILL: 2100,
+        N_DUST: 220,
+        FILL_LAYERS: 6,
+
+        PARTICLE_FONT_PX: [6.0, 7.5, 9.0, 11.5, 15.0],
+        PARTICLE_SIZE_WEIGHTS: [0.34, 0.28, 0.19, 0.12, 0.07],
+
+        BREATH_SCALE: 0.010,
+        BREATH_PERIOD: 4.2,
+        BPM: 68,
+        BEAT_ATTACK: 0.10,
+        BEAT_SECOND_DELAY: 0.24,
+        BEAT_SECOND_AMP: 0.55,
+        PULSE_SCALE: 0.032,
+        PULSE_RIPPLE: 0.07,
+        SWAY_ANGLE: 0.20,
+        SWAY_PERIOD: 9.0,
+        DEPTH: 0.32,
+        DRIFT_PX: 2.4,
+        TWINKLE: 0.22,
+        GLINT_SHARE: 0.06,
+
+        BLOOM_GAIN: 0.72,
+        BLOOM_WEIGHTS: [0.34, 0.54, 0.74],
+        GLOW_SPOT: 0.34,
+        TRAIL_LIFE: 0.75,
+        GRAIN: 3.0,
+        VIGNETTE: 0.62,
+        SEED: 7,
+      };
+
+      const TAU = Math.PI * 2;
+      const NC = 10;
+
+      // ──────────────────────────────────────────────────────────────
+      // Математика, easing и детерминированный PRNG
+      // ──────────────────────────────────────────────────────────────
+      function makeRNG(seed) {
+        let a = seed >>> 0;
+        const next = () => {
+          a |= 0;
+          a = (a + 0x6D2B79F5) | 0;
+          let t = Math.imul(a ^ (a >>> 15), 1 | a);
+          t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+          return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+        };
+        return {
+          u: next,
+          range: (lo, hi) => lo + (hi - lo) * next(),
+          normal: (mu = 0, sigma = 1) => {
+            const u1 = Math.max(1e-7, next());
+            const u2 = next();
+            return mu + sigma * Math.sqrt(-2 * Math.log(u1)) * Math.cos(TAU * u2);
+          },
+          choice: (weights) => {
+            const r = next();
+            let acc = 0;
+            for (let i = 0; i < weights.length; i++) {
+              acc += weights[i];
+              if (r <= acc) return i;
+            }
+            return weights.length - 1;
+          },
+        };
+      }
+
+      const clamp01 = (x) => (x < 0 ? 0 : x > 1 ? 1 : x);
+      const easeInOutCubic = (x) => {
+        x = clamp01(x);
+        return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+      };
+      const easeOutExpo = (x) => {
+        x = clamp01(x);
+        return (1 - Math.pow(2, -10 * x)) / (1 - Math.pow(2, -10));
+      };
+      const easeOutCubic = (x) => 1 - Math.pow(1 - clamp01(x), 3);
+      const easeInCubic = (x) => Math.pow(clamp01(x), 3);
+      const easeInOutSine = (x) => 0.5 - 0.5 * Math.cos(Math.PI * clamp01(x));
+      const smootherstep = (x) => {
+        x = clamp01(x);
+        return x * x * x * (x * (6 * x - 15) + 10);
+      };
+      const easeBrush = (x) => {
+        x = clamp01(x);
+        const a = 3 - CFG.DRAW_END_SPEED;
+        return a * x * x + (1 - a) * x * x * x;
+      };
+      const envWindow = (T, a, b, fi, fo) =>
+        easeInOutSine((T - a) / fi) * (1 - easeInOutSine((T - (b - fo)) / fo));
+
+      function hex2rgb(h) {
+        h = h.replace("#", "");
+        return [
+          parseInt(h.slice(0, 2), 16),
+          parseInt(h.slice(2, 4), 16),
+          parseInt(h.slice(4, 6), 16),
+        ];
+      }
+
+      function makeRamp(stops, n) {
+        const parsed = stops.map(([p, c]) => [p, hex2rgb(c)]);
+        const out = [];
+        for (let i = 0; i < n; i++) {
+          const t = n === 1 ? 0 : i / (n - 1);
+          let j = 0;
+          while (j < parsed.length - 2 && t > parsed[j + 1][0]) j++;
+          const [p0, c0] = parsed[j];
+          const [p1, c1] = parsed[j + 1];
+          const q = clamp01((t - p0) / Math.max(1e-6, p1 - p0));
+          out.push([
+            Math.round(c0[0] + (c1[0] - c0[0]) * q),
+            Math.round(c0[1] + (c1[1] - c0[1]) * q),
+            Math.round(c0[2] + (c1[2] - c0[2]) * q),
+          ]);
+        }
+        return out;
+      }
+
+      function makeCanvas(w, h) {
+        const c = document.createElement("canvas");
+        c.width = Math.max(1, Math.round(w));
+        c.height = Math.max(1, Math.round(h));
+        return c;
+      }
+
+      // ──────────────────────────────────────────────────────────────
+      // Curl-noise (4 волны без дивергенции)
+      // ──────────────────────────────────────────────────────────────
+      class Curl {
+        constructor(scalePx, rng, n = 4) {
+          this.w = [];
+          for (let i = 0; i < n; i++) {
+            const ang = rng.range(0, TAU);
+            const k = TAU / (scalePx * rng.range(0.7, 1.5));
+            const kx = k * Math.cos(ang);
+            const ky = k * Math.sin(ang);
+            const kk = Math.hypot(kx, ky);
+            this.w.push([
+              kx,
+              ky,
+              rng.range(0.25, 0.6) * (i % 2 ? 1 : -1),
+              rng.range(0, TAU),
+              1 / n,
+              ky / kk,
+              kx / kk,
+            ]);
+          }
+        }
+
+        eval(x, y, t, out) {
+          let vx = 0;
+          let vy = 0;
+          const ws = this.w;
+          for (let i = 0; i < ws.length; i++) {
+            const w = ws[i];
+            const c = Math.cos(w[0] * x + w[1] * y + w[2] * t + w[3]) * w[4];
+            vx += c * w[5];
+            vy -= c * w[6];
+          }
+          out[0] = vx;
+          out[1] = vy;
+        }
+      }
+
+      // ──────────────────────────────────────────────────────────────
+      // Пул искр (typed arrays)
+      // ──────────────────────────────────────────────────────────────
+      class Sparks {
+        constructor(cap) {
+          this.cap = cap;
+          this.x = new Float32Array(cap);
+          this.y = new Float32Array(cap);
+          this.vx = new Float32Array(cap);
+          this.vy = new Float32Array(cap);
+          this.age = new Float32Array(cap);
+          this.life = new Float32Array(cap);
+          this.alpha = new Float32Array(cap);
+          this.heat = new Float32Array(cap);
+          this.ph = new Float32Array(cap);
+          this.buoy = new Float32Array(cap);
+          this.size = new Uint8Array(cap);
+          this.ramp = new Uint8Array(cap);
+          this.alive = new Uint8Array(cap);
+          this.cursor = 0;
+          this._tmp = [0, 0];
+        }
+
+        clear() {
+          this.alive.fill(0);
+          this.cursor = 0;
+        }
+
+        spawnOne(x, y, vx, vy, life, alpha, size, ramp, heat, buoy, rng) {
+          const cap = this.cap;
+          let idx = -1;
+          for (let s = 0; s < cap; s++) {
+            const i = (this.cursor + s) % cap;
+            if (!this.alive[i]) {
+              idx = i;
+              this.cursor = (i + 1) % cap;
+              break;
+            }
+          }
+          if (idx < 0) return;
+          this.x[idx] = x;
+          this.y[idx] = y;
+          this.vx[idx] = vx;
+          this.vy[idx] = vy;
+          this.life[idx] = life;
+          this.alpha[idx] = alpha;
+          this.size[idx] = size;
+          this.ramp[idx] = ramp;
+          this.heat[idx] = heat;
+          this.buoy[idx] = buoy;
+          this.ph[idx] = rng.range(0, TAU);
+          this.age[idx] = 0;
+          this.alive[idx] = 1;
+        }
+
+        update(dt, t, curl, curlAmp, drag = 0.55) {
+          const k = Math.pow(drag, dt);
+          const tmp = this._tmp;
+          const cap = this.cap;
+          for (let i = 0; i < cap; i++) {
+            if (!this.alive[i]) continue;
+            curl.eval(this.x[i], this.y[i], t, tmp);
+            this.vx[i] = (this.vx[i] + tmp[0] * curlAmp * dt) * k;
+            this.vy[i] = (this.vy[i] + (tmp[1] * curlAmp - this.buoy[i]) * dt) * k;
+            this.x[i] += this.vx[i] * dt;
+            this.y[i] += this.vy[i] * dt;
+            this.age[i] += dt;
+            if (this.age[i] >= this.life[i]) {
+              this.alive[i] = 0;
+            }
+          }
+        }
+      }
+
+      // ──────────────────────────────────────────────────────────────
+      // Основной класс анимации Love
+      // ──────────────────────────────────────────────────────────────
+      class LoveApp {
+        constructor(canvas) {
+          this.canvas = canvas;
+          this.ctx = canvas.getContext("2d", { alpha: false });
+          this.paused = false;
+          this.showFps = false;
+          this._curlOut = [0, 0];
+          this.resize();
+        }
+
+        resize() {
+          const dpr = Math.min(window.devicePixelRatio || 1, 2);
+          const W = Math.max(320, Math.round(window.innerWidth * dpr));
+          const H = Math.max(320, Math.round(window.innerHeight * dpr));
+          if (this.W === W && this.H === H) return;
+          this.W = W;
+          this.H = H;
+          this.dpr = dpr;
+          this.canvas.width = W;
+          this.canvas.height = H;
+          this.rng = makeRNG(CFG.SEED);
+          this.buildHeart();
+          this.buildSprites();
+          this.buildParticles();
+          this.buildTitle();
+          this.buildPost();
+          this.reset();
+        }
+
+        buildHeart() {
+          const { W, H } = this;
+          const M = 2400;
+          const x = new Float64Array(M);
+          const y = new Float64Array(M);
+          let xmin = Infinity, xmax = -Infinity, ymin = Infinity, ymax = -Infinity;
+          for (let i = 0; i < M; i++) {
+            const t = (i / M) * TAU;
+            const st = Math.sin(t);
+            const xv = 16 * st * st * st;
+            const yv = -(13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t));
+            x[i] = xv;
+            y[i] = yv;
+            if (xv < xmin) xmin = xv;
+            if (xv > xmax) xmax = xv;
+            if (yv < ymin) ymin = yv;
+            if (yv > ymax) ymax = yv;
+          }
+          const bw = xmax - xmin;
+          const bh = ymax - ymin;
+          const S = Math.min((CFG.HEART_HEIGHT * H) / bh, (CFG.HEART_MAX_WIDTH * W) / bw);
+          this.S = S;
+          this.u = (S * bh) / 650.0;
+
+          const xs = new Float64Array(M);
+          const ys = new Float64Array(M);
+          for (let i = 0; i < M; i++) {
+            xs[i] = x[i] * S;
+            ys[i] = y[i] * S;
+          }
+          let A = 0, gx = 0, gy = 0;
+          for (let i = 0; i < M; i++) {
+            const j = (i + 1) % M;
+            const cross = xs[i] * ys[j] - xs[j] * ys[i];
+            A += cross;
+            gx += (xs[i] + xs[j]) * cross;
+            gy += (ys[i] + ys[j]) * cross;
+          }
+          A /= 2;
+          gx /= 6 * A;
+          gy /= 6 * A;
+
+          this.bx = new Float64Array(M);
+          this.by = new Float64Array(M);
+          let bxmin = Infinity, bxmax = -Infinity, bymin = Infinity, bymax = -Infinity;
+          for (let i = 0; i < M; i++) {
+            const vx = xs[i] - gx;
+            const vy = ys[i] - gy;
+            this.bx[i] = vx;
+            this.by[i] = vy;
+            if (vx < bxmin) bxmin = vx;
+            if (vx > bxmax) bxmax = vx;
+            if (vy < bymin) bymin = vy;
+            if (vy > bymax) bymax = vy;
+          }
+          this.cx = W / 2 - ((xmin * S + xmax * S) / 2 - gx);
+          this.cy = H / 2 - ((ymin * S + ymax * S) / 2 - gy) + CFG.HEART_Y_SHIFT * H;
+          this.halfW = (xmax - xmin) * S / 2;
+          this.halfH = (ymax - ymin) * S / 2;
+          this.topY = bymin;
+          this.botY = bymax;
+
+          const seg = new Float64Array(M);
+          let total = 0;
+          for (let i = 0; i < M; i++) {
+            const j = (i + 1) % M;
+            const d = Math.hypot(this.bx[j] - this.bx[i], this.by[j] - this.by[i]);
+            seg[i] = d;
+            total += d;
+          }
+          this.bs = new Float64Array(M);
+          let acc = 0;
+          for (let i = 0; i < M; i++) {
+            this.bs[i] = acc / total;
+            acc += seg[i];
+          }
+          this.M = M;
+
+          // Полярный массив для проверки попадания внутрь
+          const pairs = new Array(M);
+          for (let i = 0; i < M; i++) {
+            pairs[i] = [Math.atan2(this.by[i], this.bx[i]), Math.hypot(this.bx[i], this.by[i])];
+          }
+          pairs.sort((a, b) => a[0] - b[0]);
+          this.rAng = new Float64Array(M);
+          this.rVal = new Float64Array(M);
+          for (let i = 0; i < M; i++) {
+            this.rAng[i] = pairs[i][0];
+            this.rVal[i] = pairs[i][1];
+          }
+        }
+
+        boundaryAt(s, out) {
+          s = ((s % 1) + 1) % 1;
+          const bs = this.bs;
+          const M = this.M;
+          let lo = 0, hi = M - 1;
+          while (lo < hi) {
+            const mid = (lo + hi + 1) >> 1;
+            if (bs[mid] <= s) lo = mid;
+            else hi = mid - 1;
+          }
+          const j = (lo + 1) % M;
+          const s0 = bs[lo];
+          const s1 = j === 0 ? 1.0 : bs[j];
+          const q = (s - s0) / Math.max(1e-9, s1 - s0);
+          out[0] = this.bx[lo] + (this.bx[j] - this.bx[lo]) * q;
+          out[1] = this.by[lo] + (this.by[j] - this.by[lo]) * q;
+        }
+
+        radiusAt(ang) {
+          const rAng = this.rAng;
+          const rVal = this.rVal;
+          const M = this.M;
+          if (ang <= rAng[0] || ang >= rAng[M - 1]) {
+            const span = (rAng[0] + TAU) - rAng[M - 1];
+            const a = ang < rAng[0] ? ang + TAU : ang;
+            const q = (a - rAng[M - 1]) / Math.max(1e-9, span);
+            return rVal[M - 1] + (rVal[0] - rVal[M - 1]) * q;
+          }
+          let lo = 0, hi = M - 1;
+          while (lo < hi) {
+            const mid = (lo + hi + 1) >> 1;
+            if (rAng[mid] <= ang) lo = mid;
+            else hi = mid - 1;
+          }
+          const j = lo + 1;
+          const q = (ang - rAng[lo]) / Math.max(1e-9, rAng[j] - rAng[lo]);
+          return rVal[lo] + (rVal[j] - rVal[lo]) * q;
+        }
+
+        buildSprites() {
+          const u = this.u;
+          const pink = makeRamp([
+            [0, CFG.C_INDIGO],
+            [0.38, CFG.C_VIOLET],
+            [0.62, CFG.C_BRIGHT],
+            [0.84, CFG.C_LIGHT],
+            [1, CFG.C_CORE],
+          ], NC);
+          const accent = makeRamp([
+            [0, CFG.C_INDIGO],
+            [0.38, CFG.C_VIOLET],
+            [0.68, CFG.C_ACCENT],
+            [1, CFG.C_CORE],
+          ], NC);
+          this.ramps = [pink, accent];
+
+          // Атлас текстовых спрайтов (2 варианта × 2 градиента × 5 размеров × 10 цветов)
+          const variants = [
+            { text: CFG.PARTICLE_TEXT, mul: 1.0, font: CFG.PARTICLE_FONTS },
+            { text: CFG.PARTICLE_ALT_TEXT, mul: 1.05, font: '"Segoe UI Symbol", "Apple Color Emoji", "Noto Sans Symbols", ' + CFG.PARTICLE_FONTS },
+          ];
+          const ss = 2; // 2× суперсэмплинг для чёткости на мелких размерах
+          const probe = makeCanvas(8, 8).getContext("2d");
+
+          this.txtSlots = []; // [variant][ramp][size][color] -> {sx,sy,sw,sh,w,h,hw,hh}
+          const rowHeights = [];
+          const rowWidths = [];
+          const cellMeta = [];
+
+          for (let v = 0; v < 2; v++) {
+            this.txtSlots[v] = [];
+            for (let s = 0; s < CFG.PARTICLE_FONT_PX.length; s++) {
+              const px = Math.max(4, CFG.PARTICLE_FONT_PX[s] * u * variants[v].mul);
+              probe.font = `400 ${px * ss}px ${variants[v].font}`;
+              const m = probe.measureText(variants[v].text);
+              const rawW = Math.ceil(m.width) + 6 * ss;
+              const rawH = Math.ceil(px * ss * 1.45) + 4 * ss;
+              const w = Math.max(4, Math.ceil(rawW / ss));
+              const h = Math.max(4, Math.ceil(rawH / ss));
+              cellMeta.push({ v, s, px, w, h, text: variants[v].text, font: variants[v].font });
+              rowHeights.push(h + 2);
+              rowWidths.push((w + 2) * NC * 2);
+            }
+          }
+
+          const atlasW = Math.max(...rowWidths);
+          const atlasH = rowHeights.reduce((a, b) => a + b, 0);
+          const txtAtlas = makeCanvas(atlasW, atlasH);
+          const tctx = txtAtlas.getContext("2d");
+          tctx.textAlign = "center";
+          tctx.textBaseline = "middle";
+
+          let cy = 0;
+          for (let idx = 0; idx < cellMeta.length; idx++) {
+            const meta = cellMeta[idx];
+            const { v, s, px, w, h, text, font } = meta;
+            if (!this.txtSlots[v][0]) this.txtSlots[v][0] = [];
+            if (!this.txtSlots[v][1]) this.txtSlots[v][1] = [];
+            for (let r = 0; r < 2; r++) {
+              this.txtSlots[v][r][s] = new Array(NC);
+              for (let c = 0; c < NC; c++) {
+                const rgb = this.ramps[r][c];
+                const sx = (r * NC + c) * (w + 2) + 1;
+                const sy = cy + 1;
+                tctx.font = `400 ${px}px ${font}`;
+                tctx.fillStyle = `rgb(${rgb[0]},${rgb[1]},${rgb[2]})`;
+                tctx.fillText(text, sx + w / 2, sy + h / 2);
+                this.txtSlots[v][r][s][c] = { sx, sy, w, h, hw: w / 2, hh: h / 2 };
+              }
+            }
+            cy += h + 2;
+          }
+          this.txtAtlas = txtAtlas;
+
+          // Атлас светящихся точек (4 размера × 2 градиента × 10 цветов)
+          const dsig = [0.75 * u, 1.15 * u, 1.7 * u, 2.6 * u];
+          this.dotSlots = [[], []];
+          const dotMeta = dsig.map((sig) => {
+            const rad = Math.ceil(sig * 3.2) + 2;
+            return { sig, sz: rad * 2 + 1, rad };
+          });
+          const dAtlasW = Math.max(...dotMeta.map((d) => (d.sz + 2) * NC * 2));
+          const dAtlasH = dotMeta.reduce((a, d) => a + d.sz + 2, 0);
+          const dotAtlas = makeCanvas(dAtlasW, dAtlasH);
+          const dctx = dotAtlas.getContext("2d");
+
+          let dy = 0;
+          for (let s = 0; s < dotMeta.length; s++) {
+            const { sig, sz, rad } = dotMeta[s];
+            const img = dctx.createImageData(sz, sz);
+            const mask = new Float32Array(sz * sz);
+            for (let py = 0; py < sz; py++) {
+              for (let px = 0; px < sz; px++) {
+                const d2 = (px - rad) * (px - rad) + (py - rad) * (py - rad);
+                const val = 0.72 * Math.exp(-d2 / (2 * sig * sig)) + 0.48 * Math.exp(-d2 / (2 * Math.pow(sig * 0.42, 2)));
+                mask[py * sz + px] = clamp01(val);
+              }
+            }
+            for (let r = 0; r < 2; r++) {
+              this.dotSlots[r][s] = new Array(NC);
+              for (let c = 0; c < NC; c++) {
+                const rgb = this.ramps[r][c];
+                const d = img.data;
+                for (let k = 0; k < mask.length; k++) {
+                  const a = mask[k];
+                  d[k * 4] = rgb[0];
+                  d[k * 4 + 1] = rgb[1];
+                  d[k * 4 + 2] = rgb[2];
+                  d[k * 4 + 3] = Math.round(a * 255);
+                }
+                const sx = (r * NC + c) * (sz + 2) + 1;
+                const sy = dy + 1;
+                dctx.putImageData(img, sx, sy);
+                this.dotSlots[r][s][c] = { sx, sy, w: sz, h: sz, hw: sz / 2, hh: sz / 2 };
+              }
+            }
+            dy += sz + 2;
+          }
+          this.dotAtlas = dotAtlas;
+
+          // Спрайты головы кометы и вспышки встречи
+          this.headSprite = this.makeGlowSprite(Math.ceil(70 * u), 2.4 * u, 11 * u, 30 * u, 1.0, 0.55, 0.16);
+          this.flashSprite = this.makeGlowSprite(Math.ceil(170 * u), 5 * u, 22 * u, 70 * u, 1.0, 0.7, 0.28);
+        }
+
+        makeGlowSprite(r, sCore, sHalo, sWide, wCore, wHalo, wWide) {
+          const n = 2 * r + 1;
+          const c = makeCanvas(n, n);
+          const ctx = c.getContext("2d");
+          const img = ctx.createImageData(n, n);
+          const d = img.data;
+          const cc = hex2rgb(CFG.C_CORE);
+          const cb = hex2rgb(CFG.C_BRIGHT);
+          const cv = hex2rgb(CFG.C_VIOLET);
+          const ic = 1 / (2 * sCore * sCore);
+          const ih = 1 / (2 * sHalo * sHalo);
+          const iw = 1 / (2 * sWide * sWide);
+          for (let y = 0; y < n; y++) {
+            const dy = y - r;
+            for (let x = 0; x < n; x++) {
+              const dx = x - r;
+              const d2 = dx * dx + dy * dy;
+              const k1 = Math.exp(-d2 * ic) * wCore;
+              const k2 = Math.exp(-d2 * ih) * wHalo;
+              const k3 = Math.exp(-d2 * iw) * wWide;
+              const idx = (y * n + x) * 4;
+              d[idx] = Math.min(255, Math.round(k1 * cc[0] + k2 * cb[0] + k3 * cv[0]));
+              d[idx + 1] = Math.min(255, Math.round(k1 * cc[1] + k2 * cb[1] + k3 * cv[1]));
+              d[idx + 2] = Math.min(255, Math.round(k1 * cc[2] + k2 * cb[2] + k3 * cv[2]));
+              d[idx + 3] = 255;
+            }
+          }
+          ctx.putImageData(img, 0, 0);
+          return { canvas: c, r };
+        }
+
+        buildParticles() {
+          const rng = this.rng;
+          const u = this.u;
+          const nO = CFG.N_OUTLINE;
+          const nF = CFG.N_FILL;
+          const N = nO + nF;
+          this.N = N;
+
+          const hx = new Float32Array(N);
+          const hy = new Float32Array(N);
+          const hz = new Float32Array(N);
+          const rr = new Float32Array(N);
+          const kind = new Uint8Array(N);
+          const size = new Uint8Array(N);
+          const dpt = new Float32Array(N);
+          const tb = new Float32Array(N);
+          const b0x = new Float32Array(N);
+          const b0y = new Float32Array(N);
+          const alpha = new Float32Array(N);
+          const baseC = new Float32Array(N);
+          const variant = new Uint8Array(N);
+          const ramp = new Uint8Array(N);
+          const td = new Float32Array(N);
+          const dd = new Float32Array(N);
+          const twW = new Float32Array(N);
+          const twP = new Float32Array(N);
+          const glint = new Uint8Array(N);
+          const spark = new Uint8Array(N);
+          const glW = new Float32Array(N);
+          const glP = new Float32Array(N);
+
+          // Предвычисление обратной ease_brush
+          const EB_N = 2048;
+          const ebX = new Float32Array(EB_N);
+          const ebY = new Float32Array(EB_N);
+          for (let i = 0; i < EB_N; i++) {
+            const x = i / (EB_N - 1);
+            ebX[i] = x;
+            ebY[i] = easeBrush(x);
+          }
+          const invEaseBrush = (v) => {
+            let lo = 0, hi = EB_N - 1;
+            while (lo < hi) {
+              const mid = (lo + hi) >> 1;
+              if (ebY[mid] < v) lo = mid + 1;
+              else hi = mid;
+            }
+            return ebX[lo];
+          };
+
+          // Контур
+          const sO = new Float32Array(nO);
+          for (let i = 0; i < nO; i++) sO[i] = rng.u();
+          sO.sort();
+          const pt = [0, 0];
+          const insetW = [0.42, 0.28, 0.18, 0.12];
+          const insetV = [1.0, 0.975, 0.95, 0.925];
+          for (let i = 0; i < nO; i++) {
+            this.boundaryAt(sO[i], pt);
+            const ins = insetV[rng.choice(insetW)];
+            hx[i] = pt[0] * ins + rng.normal(0, 1.3 * u);
+            hy[i] = pt[1] * ins + rng.normal(0, 1.3 * u);
+            kind[i] = 0;
+            const dO = Math.min(sO[i], 1 - sO[i]) * 2;
+            dd[i] = dO;
+            tb[i] = CFG.T_DRAW[0] + (CFG.T_DRAW[1] - CFG.T_DRAW[0]) * invEaseBrush(dO);
+          }
+
+          // Внутреннее заполнение
+          let filled = 0;
+          while (filled < nF) {
+            const cx = rng.range(-this.halfW, this.halfW);
+            const cy = rng.range(this.topY, this.botY);
+            if (Math.hypot(cx, cy) < this.radiusAt(Math.atan2(cy, cx)) * 0.93) {
+              const i = nO + filled;
+              hx[i] = cx;
+              hy[i] = cy;
+              kind[i] = 1;
+              dd[i] = 1;
+              filled++;
+            }
+          }
+
+          const fill0 = CFG.T_DRAW[1] + CFG.T_MEET_WAVE;
+          const span = CFG.T_FILL[1] - fill0 - 0.8;
+          const nSizes = CFG.PARTICLE_FONT_PX.length;
+
+          for (let i = 0; i < N; i++) {
+            const r = clamp01(Math.hypot(hx[i], hy[i]) / this.radiusAt(Math.atan2(hy[i], hx[i])));
+            rr[i] = r;
+            const sz = kind[i] === 0 ? rng.choice([0.45, 0.35, 0.20]) : rng.choice(CFG.PARTICLE_SIZE_WEIGHTS);
+            size[i] = sz;
+            const dp = sz / (nSizes - 1);
+            dpt[i] = dp;
+            const zSign = (dp > 0.45 ? -1 : 1) * rng.range(0.35, 1.0);
+            hz[i] = zSign * Math.sqrt(Math.max(0, 1 - r * r)) * CFG.DEPTH * this.halfW * (kind[i] === 0 ? 0.25 : 1);
+
+            if (kind[i] === 0) {
+              const ang = rng.range(0, TAU);
+              const burst = rng.range(4, 16) * u;
+              b0x[i] = Math.cos(ang) * burst;
+              b0y[i] = Math.sin(ang) * burst;
+              alpha[i] = rng.range(0.50, 0.90);
+              baseC[i] = rng.range(4.6, 6.8);
+            } else {
+              const layer = Math.floor((1 - r) * CFG.FILL_LAYERS) / CFG.FILL_LAYERS;
+              tb[i] = fill0 + span * (layer + rng.range(0, 0.55 / CFG.FILL_LAYERS));
+              b0x[i] = hx[i] * 0.12;
+              b0y[i] = hy[i] * 0.12;
+              let a = rng.range(0.09, 0.26) * (0.85 + 0.45 * (1 - r));
+              if (rng.u() < 0.07) a = rng.range(0.55, 0.85);
+              alpha[i] = a;
+              baseC[i] = 2.6 + 3.6 * dp + rng.range(-0.5, 0.8);
+            }
+
+            alpha[i] *= 0.75 + 0.4 * dp;
+            const v = rng.u() < CFG.PARTICLE_ALT_SHARE ? 1 : 0;
+            variant[i] = v;
+            if (v === 1) alpha[i] *= 0.55;
+            ramp[i] = rng.u() < 0.07 ? 1 : 0;
+
+            const yn = (hy[i] - this.topY) / (this.botY - this.topY);
+            const edge = 0.5 + 0.25 * Math.sin(hx[i] / (60 * u) + 1.3) + 0.25 * Math.sin(hx[i] / (23 * u) - hy[i] / (31 * u));
+            td[i] = CFG.T_DISSOLVE[0] + (CFG.T_DISSOLVE[1] - CFG.T_DISSOLVE[0] - 0.4) * clamp01(0.72 * yn + 0.28 * edge);
+
+            twW[i] = rng.range(1.2, 3.4);
+            twP[i] = rng.range(0, TAU);
+            glint[i] = rng.u() < CFG.GLINT_SHARE ? 1 : 0;
+            spark[i] = rng.u() < 0.5 ? 1 : 0;
+            glW[i] = rng.range(0.35, 0.8);
+            glP[i] = rng.range(0, TAU);
+          }
+
+          this.P = { hx, hy, hz, r: rr, kind, size, dpt, tb, b0x, b0y, alpha, baseC, variant, ramp, td, d: dd, twW, twP, glint, spark, glW, glP };
+          this.curl = new Curl(260 * u, rng);
+          this.dissolved = new Uint8Array(N);
+
+          // Пыль
+          const nd = CFG.N_DUST;
+          this.dust = {
+            x: new Float32Array(nd),
+            y: new Float32Array(nd),
+            v: new Float32Array(nd),
+            a: new Float32Array(nd),
+            s: new Uint8Array(nd),
+            p: new Float32Array(nd),
+            w: new Float32Array(nd),
+            ramp: new Uint8Array(nd),
+          };
+          for (let i = 0; i < nd; i++) {
+            this.dust.x[i] = rng.range(-1.25, 1.25) * this.halfW * 1.1;
+            this.dust.y[i] = rng.range(-1.3, 1.3) * this.halfH * 1.1;
+            this.dust.v[i] = rng.range(5, 16) * u;
+            this.dust.a[i] = rng.range(0.10, 0.34);
+            this.dust.s[i] = rng.u() < 0.7 ? 0 : 1;
+            this.dust.p[i] = rng.range(0, TAU);
+            this.dust.w[i] = rng.range(0.8, 2.2);
+            this.dust.ramp[i] = rng.u() < 0.2 ? 1 : 0;
+          }
+
+          this.sparks = new Sparks(5500);
+          this.trailSparks = new Sparks(2000);
+        }
+
+        buildTitle() {
+          const lines = CFG.TITLE_LINES;
+          const targetW = this.halfW * 2 * CFG.TITLE_WIDTH;
+          const probe = makeCanvas(8, 8).getContext("2d");
+          probe.font = `400 100px ${CFG.TITLE_FONTS}`;
+          const maxPW = Math.max(...lines.map((ln) => Math.max(1, probe.measureText(ln).width)));
+          const fs = Math.max(18, Math.round((100 * targetW) / maxPW));
+          const track = 0.035 * fs;
+          const lineGap = 0.14 * fs;
+          const lh = Math.ceil(fs * 1.18);
+          const pad = Math.ceil(0.38 * lh);
+
+          probe.font = `400 ${fs}px ${CFG.TITLE_FONTS}`;
+          const lineWs = lines.map((ln) => {
+            let w = 0;
+            for (let i = 0; i < ln.length; i++) {
+              w += probe.measureText(ln[i]).width + (i < ln.length - 1 ? track : 0);
+            }
+            return w;
+          });
+          const blockW = Math.ceil(Math.max(...lineWs));
+          const blockH = Math.ceil(lines.length * lh + (lines.length - 1) * lineGap);
+          const W2 = blockW + 2 * pad;
+          const H2 = blockH + 2 * pad;
+
+          const maskC = makeCanvas(W2, H2);
+          const mctx = maskC.getContext("2d");
+          mctx.textAlign = "left";
+          mctx.textBaseline = "middle";
+          mctx.font = `400 ${fs}px ${CFG.TITLE_FONTS}`;
+          mctx.fillStyle = "#fff";
+
+          const letters = [];
+          const blurPx = Math.max(2, fs * 0.11);
+
+          let ly = pad;
+          for (let li = 0; li < lines.length; li++) {
+            const ln = lines[li];
+            const lw = lineWs[li];
+            let lx = pad + (blockW - lw) / 2;
+            const yMid = ly + lh / 2;
+
+            for (let ci = 0; ci < ln.length; ci++) {
+              const ch = ln[ci];
+              const cw = probe.measureText(ch).width;
+              if (ch !== " ") {
+                mctx.fillText(ch, lx, yMid);
+
+                // Отдельный канвас буквы (градиент) + свечение
+                const lPad = Math.ceil(blurPx * 2.5);
+                const lW = Math.ceil(cw + lPad * 2);
+                const lH = Math.ceil(lh + lPad * 2);
+                const colC = makeCanvas(lW, lH);
+                const cc = colC.getContext("2d");
+                cc.font = `400 ${fs}px ${CFG.TITLE_FONTS}`;
+                cc.textAlign = "left";
+                cc.textBaseline = "middle";
+                const grad = cc.createLinearGradient(0, lPad + lh * 0.12, 0, lPad + lh * 0.92);
+                grad.addColorStop(0.0, CFG.C_CORE);
+                grad.addColorStop(0.45, CFG.C_LIGHT);
+                grad.addColorStop(1.0, CFG.C_BRIGHT);
+                cc.fillStyle = grad;
+                cc.fillText(ch, lPad, lPad + lh / 2);
+
+                const glowC = makeCanvas(lW, lH);
+                const gc = glowC.getContext("2d");
+                gc.font = `400 ${fs}px ${CFG.TITLE_FONTS}`;
+                gc.textAlign = "left";
+                gc.textBaseline = "middle";
+                gc.fillStyle = CFG.C_VIOLET;
+                gc.shadowColor = CFG.C_VIOLET;
+                gc.shadowBlur = blurPx * 1.4;
+                gc.fillText(ch, lPad, lPad + lh / 2);
+                gc.fillText(ch, lPad, lPad + lh / 2);
+
+                letters.push({
+                  col: colC,
+                  glow: glowC,
+                  x: lx - lPad,
+                  y: ly - lPad,
+                });
+              }
+              lx += cw + track;
+            }
+            ly += lh + lineGap;
+          }
+
+          // Склеенная полная версия для быстрого вывода в стационарной фазе
+          const fullC = makeCanvas(W2, H2);
+          const fctx = fullC.getContext("2d");
+          fctx.globalCompositeOperation = "lighter";
+          for (const l of letters) {
+            fctx.globalAlpha = 0.80;
+            fctx.drawImage(l.glow, l.x, l.y);
+            fctx.globalAlpha = 0.88;
+            fctx.drawImage(l.col, l.x, l.y);
+          }
+
+          // Размытая тёмная тень под буквами (carve)
+          const shadowC = makeCanvas(W2, H2);
+          const shCtx = shadowC.getContext("2d");
+          shCtx.shadowColor = CFG.BG_COLOR;
+          shCtx.shadowBlur = Math.max(8, fs * 0.36);
+          shCtx.drawImage(maskC, 0, 0);
+          shCtx.drawImage(maskC, 0, 0);
+          // Заменяем белую сердцевину на цвет фона
+          shCtx.globalCompositeOperation = "source-in";
+          shCtx.fillStyle = CFG.BG_COLOR;
+          shCtx.fillRect(0, 0, W2, H2);
+
+          // Световой блик (маскируемая полоса)
+          const bw = Math.max(24, Math.round(0.9 * lh));
+          const bandC = makeCanvas(bw, H2);
+          const bCtx = bandC.getContext("2d");
+          const img = bCtx.createImageData(bw, H2);
+          const bd = img.data;
+          for (let y = 0; y < H2; y++) {
+            for (let x = 0; x < bw; x++) {
+              const d = (x - bw / 2 + (y - H2 / 2) * 0.35) / (0.16 * bw);
+              const v = Math.exp(-d * d);
+              const idx = (y * bw + x) * 4;
+              bd[idx] = 255;
+              bd[idx + 1] = 235;
+              bd[idx + 2] = 248;
+              bd[idx + 3] = Math.round(v * 255);
+            }
+          }
+          bCtx.putImageData(img, 0, 0);
+
+          this.title = {
+            letters,
+            full: fullC,
+            mask: maskC,
+            shadow: shadowC,
+            band: bandC,
+            shineBuf: makeCanvas(W2, H2),
+            bandW: bw,
+            W2,
+            H2,
+            boxW: blockW,
+            boxH: blockH,
+            fs,
+            posX: this.cx - W2 / 2,
+            posY: this.cy - H2 / 2 - 0.04 * this.halfH,
+          };
+
+          // Сэмплируем точки букв для взрыва в искры
+          const mData = mctx.getImageData(0, 0, W2, H2).data;
+          const allX = [];
+          const allY = [];
+          for (let y = 0; y < H2; y += 2) {
+            for (let x = 0; x < W2; x += 2) {
+              if (mData[(y * W2 + x) * 4] > 140) {
+                allX.push(x + this.title.posX);
+                allY.push(y + this.title.posY);
+              }
+            }
+          }
+          const k = Math.min(680, allX.length);
+          const ptsX = new Float32Array(k);
+          const ptsY = new Float32Array(k);
+          for (let i = 0; i < k; i++) {
+            const j = Math.floor(this.rng.u() * allX.length);
+            ptsX[i] = allX[j];
+            ptsY[i] = allY[j];
+          }
+          this.titlePtsX = ptsX;
+          this.titlePtsY = ptsY;
+        }
+
+        buildPost() {
+          const { W, H } = this;
+          // 1. Статичные фоновые пластины с розовым чёрным, виньеткой и лёгким зерном
+          const bg = hex2rgb(CFG.BG_COLOR);
+          const vigCanvas = makeCanvas(W, H);
+          const vctx = vigCanvas.getContext("2d");
+          const vImg = vctx.createImageData(W, H);
+          const vd = vImg.data;
+          const asp = W / H;
+          const sx = asp > 1 ? asp : 1;
+          const sy = asp < 1 ? 1 / asp : 1;
+          const dMax = Math.hypot(sx, sy);
+
+          for (let y = 0; y < H; y++) {
+            const ny = ((y - H / 2) / (H / 2)) * sy;
+            for (let x = 0; x < W; x++) {
+              const nx = ((x - W / 2) / (W / 2)) * sx;
+              const d = (Math.hypot(nx, ny) / dMax) * 1.25;
+              const v = 1 - CFG.VIGNETTE * smootherstep((d - 0.38) / 0.9);
+              const n = (Math.random() - 0.5) * CFG.GRAIN * 2.2;
+              const idx = (y * W + x) * 4;
+              vd[idx] = Math.max(0, Math.min(255, Math.round((bg[0] + n) * v)));
+              vd[idx + 1] = Math.max(0, Math.min(255, Math.round((bg[1] + n) * v)));
+              vd[idx + 2] = Math.max(0, Math.min(255, Math.round((bg[2] + n) * v)));
+              vd[idx + 3] = 255;
+            }
+          }
+          vctx.putImageData(vImg, 0, 0);
+          this.bgPlate = vigCanvas;
+
+          // 2. Буферы эффектов и 3-уровневого bloom (без остаточных следов!)
+          this.fxCanvas = makeCanvas(W, H);
+          this.fxCtx = this.fxCanvas.getContext("2d", { alpha: false });
+
+          this.bw = Math.max(16, Math.floor(W / 4));
+          this.bh = Math.max(16, Math.floor(H / 4));
+          this.b1 = makeCanvas(this.bw, this.bh);
+          this.b1ctx = this.b1.getContext("2d");
+          this.b2 = makeCanvas(Math.max(8, Math.floor(this.bw / 2)), Math.max(8, Math.floor(this.bh / 2)));
+          this.b2ctx = this.b2.getContext("2d");
+          this.b3 = makeCanvas(Math.max(4, Math.floor(this.bw / 4)), Math.max(4, Math.floor(this.bh / 4)));
+          this.b3ctx = this.b3.getContext("2d");
+
+          // 3. Пульсирующее розовое свечение за сердцем
+          const sp = makeCanvas(this.bw, this.bh);
+          const sctx = sp.getContext("2d");
+          const k = this.bw / W;
+          sctx.fillStyle = CFG.C_VIOLET;
+          sctx.shadowColor = CFG.C_VIOLET;
+          sctx.shadowBlur = Math.max(10, 0.36 * this.halfW * k);
+          sctx.beginPath();
+          for (let i = 0; i < this.M; i += 8) {
+            const px = this.cx * k + this.bx[i] * k * 1.05;
+            const py = this.cy * k + this.by[i] * k * 1.05;
+            if (i === 0) sctx.moveTo(px, py);
+            else sctx.lineTo(px, py);
+          }
+          sctx.closePath();
+          sctx.fill();
+          sctx.fill();
+          this.spot = sp;
+        }
+
+        reset() {
+          this.T = 0;
+          this.dissolved.fill(0);
+          this.sparks.clear();
+          this.trailSparks.clear();
+          this.trailPts = [];
+          this.titleBurst = false;
+          this.sparkAcc = 0;
+          this.cometAcc = 0;
+          this.prevHeads = null;
+          this.met = false;
+        }
+
+        static thump(x) {
+          if (x <= 0) return 0;
+          const a = CFG.BEAT_ATTACK;
+          return (x / a) * Math.exp(1 - x / a);
+        }
+
+        beat(t) {
+          const per = 60 / CFG.BPM;
+          const ph = ((t % per) + per) % per;
+          return LoveApp.thump(ph) + CFG.BEAT_SECOND_AMP * LoveApp.thump(ph - CFG.BEAT_SECOND_DELAY);
+        }
+
+        pulseEnv(T) {
+          return (
+            easeInOutSine((T - CFG.T_PULSE_IN[0]) / (CFG.T_PULSE_IN[1] - CFG.T_PULSE_IN[0])) *
+            (1 - easeInOutCubic((T - CFG.T_DISSOLVE[0]) / 1.2))
+          );
+        }
+
+        headPos(T) {
+          const pt = [0, 0];
+          this.boundaryAt(0, pt);
+          if (T < CFG.T_DRAW[0]) {
+            const p = smootherstep((T - CFG.T_COMET_IN[0]) / (CFG.T_DRAW[0] - CFG.T_COMET_IN[0]));
+            const y = 1.25 * this.halfH + (pt[1] - 1.25 * this.halfH) * p;
+            const x = 0.06 * this.halfW * Math.sin(Math.PI * p) * (1 - p);
+            return [[x, y]];
+          }
+          const e = easeBrush((T - CFG.T_DRAW[0]) / (CFG.T_DRAW[1] - CFG.T_DRAW[0])) * 0.5;
+          const pr = [0, 0];
+          const pl = [0, 0];
+          this.boundaryAt(e, pr);
+          this.boundaryAt(1 - e, pl);
+          return [pr, pl];
+        }
+
+        headBright(T) {
+          return (
+            easeOutExpo((T - CFG.T_COMET_IN[0]) / 0.9) *
+            (1 - easeInOutCubic((T - CFG.T_DRAW[1]) / 0.22))
+          );
+        }
+
+        meetFlash(T) {
+          const x = T - CFG.T_DRAW[1];
+          if (x < -0.05) return 0;
+          return easeOutCubic((x + 0.05) / 0.07) * Math.exp(-Math.max(0, x) / 0.22);
+        }
+
+        meetWave(T) {
+          const x = (T - CFG.T_DRAW[1]) / CFG.T_MEET_WAVE;
+          if (x < 0 || x > 1.25) return null;
+          return 1 - easeInOutSine(x);
+        }
+
+        titleReveal(T) {
+          return (
+            easeInOutCubic((T - CFG.T_TITLE_IN[0]) / 1.2) *
+            (1 - easeInOutCubic((T - CFG.T_TITLE_OUT[0]) / (CFG.T_TITLE_OUT[1] - CFG.T_TITLE_OUT[0])))
+          );
+        }
+
+        drawDot(ctx, x, y, size, ramp, col, bright) {
+          if (bright <= 0.01) return;
+          const ci = Math.max(0, Math.min(NC - 1, Math.round(col)));
+          const slot = this.dotSlots[ramp][size][ci];
+          ctx.globalAlpha = Math.min(1, bright);
+          ctx.drawImage(this.dotAtlas, slot.sx, slot.sy, slot.w, slot.h, x - slot.hw, y - slot.hh, slot.w, slot.h);
+        }
+
+        drawSparks(ctx, sp, gain) {
+          const cap = sp.cap;
+          ctx.globalCompositeOperation = "lighter";
+          for (let i = 0; i < cap; i++) {
+            if (!sp.alive[i]) continue;
+            const age = sp.age[i];
+            const q = age / sp.life[i];
+            const b =
+              sp.alpha[i] *
+              Math.pow(1 - q, 1.6) *
+              clamp01(age / 0.08) *
+              (0.78 + 0.22 * Math.sin(31 * age + sp.ph[i])) *
+              gain;
+            if (b <= 0.012) continue;
+            const heat = sp.heat[i] * Math.exp(-age / 0.35);
+            this.drawDot(ctx, sp.x[i], sp.y[i], sp.size[i], sp.ramp[i], 5.5 + 3.5 * heat, b);
+          }
+          ctx.globalAlpha = 1;
+        }
+
+        step(dt) {
+          if (this.paused) return;
+          this.T += dt;
+          if (this.T > CFG.T_TOTAL + CFG.LOOP_PAUSE) {
+            if (!CFG.LOOP) {
+              this.paused = true;
+              return;
+            }
+            this.reset();
+          }
+          this.render(this.T, dt);
+        }
+
+        render(T, dt) {
+          const { W, H, u, rng, cx, cy, ctx, fxCtx } = this;
+          const P = this.P;
+
+          // 1. Очистка старых точек шлейфа (0 остаточного серого шума!)
+          const trailLife = CFG.TRAIL_LIFE;
+          const tp = this.trailPts;
+          while (tp.length && T - tp[0].t > trailLife) {
+            tp.shift();
+          }
+
+          // 2. Кометы
+          const hb = this.headBright(T);
+          const rawHeads = this.headPos(T);
+          const heads = rawHeads.map(([hx, hy]) => [cx + hx, cy + hy]);
+          if (hb > 0.003) {
+            let prev = this.prevHeads;
+            if (prev && prev.length !== heads.length) {
+              prev = heads.map(() => prev[0]);
+            }
+            for (let i = 0; i < heads.length; i++) {
+              const hp = heads[i];
+              if (prev) {
+                const px = prev[i][0];
+                const py = prev[i][1];
+                const d = Math.hypot(hp[0] - px, hp[1] - py);
+                const n = Math.max(1, Math.floor(d / (2.5 * u)));
+                for (let s = 1; s <= n; s++) {
+                  const q = s / n;
+                  tp.push({
+                    x: px + (hp[0] - px) * q,
+                    y: py + (hp[1] - py) * q,
+                    t: T,
+                    a: 0.42 * hb,
+                    size: 2,
+                    col: 7,
+                  });
+                }
+              }
+            }
+            if (T > CFG.T_DRAW[0] - 0.4) {
+              this.cometAcc += 55 * dt;
+              const k = Math.floor(this.cometAcc);
+              this.cometAcc -= k;
+              for (const hp of heads) {
+                for (let j = 0; j < k; j++) {
+                  const a = rng.range(0, TAU);
+                  const sp = rng.range(10, 45) * u;
+                  this.trailSparks.spawnOne(
+                    hp[0], hp[1],
+                    Math.cos(a) * sp, Math.sin(a) * sp,
+                    rng.range(0.5, 1.1),
+                    rng.range(0.3, 0.7) * hb,
+                    rng.u() < 0.5 ? 0 : 1,
+                    rng.u() < 0.2 ? 1 : 0,
+                    0.8, 8 * u, rng
+                  );
+                }
+              }
+            }
+          }
+          this.prevHeads = hb > 0.003 ? heads : null;
+
+          // 3. Вспышка встречи и волна света
+          const bt = [0, 0];
+          this.boundaryAt(0.5, bt);
+          const bottomX = cx + bt[0];
+          const bottomY = cy + bt[1];
+          if (T >= CFG.T_DRAW[1] && !this.met) {
+            this.met = true;
+            for (let j = 0; j < 150; j++) {
+              const a = rng.range(0, TAU);
+              const sp = rng.range(40, 220) * u;
+              this.sparks.spawnOne(
+                bottomX, bottomY,
+                Math.cos(a) * sp, Math.sin(a) * sp - 40 * u,
+                rng.range(0.5, 1.3),
+                rng.range(0.5, 1.0),
+                rng.choice([0.5, 0.35, 0.15]),
+                rng.u() < 0.25 ? 1 : 0,
+                1.0, 30 * u, rng
+              );
+            }
+          }
+
+          const wave = this.meetWave(T);
+          if (wave !== null) {
+            const fadeW = 1 - easeInCubic((T - CFG.T_DRAW[1]) / (CFG.T_MEET_WAVE * 1.25));
+            const wpt = [0, 0];
+            for (const s of [wave * 0.5, 1 - wave * 0.5]) {
+              this.boundaryAt(s, wpt);
+              tp.push({
+                x: cx + wpt[0],
+                y: cy + wpt[1],
+                t: T,
+                a: 0.55 * fadeW,
+                size: 3,
+                col: 8,
+              });
+            }
+          }
+
+          // 4. Восходящие искры с контура
+          const envSp = envWindow(T, CFG.T_SPARKS[0], CFG.T_SPARKS[1], 1.0, 0.8);
+          if (envSp > 0) {
+            this.sparkAcc += 110 * envSp * dt;
+            const k = Math.floor(this.sparkAcc);
+            this.sparkAcc -= k;
+            const spt = [0, 0];
+            for (let j = 0; j < k; j++) {
+              this.boundaryAt(rng.u(), spt);
+              const len = Math.max(1e-6, Math.hypot(spt[0], spt[1]));
+              const nx = spt[0] / len;
+              const ny = spt[1] / len;
+              const o = rng.range(-4, 10) * u;
+              this.sparks.spawnOne(
+                cx + spt[0] + nx * o, cy + spt[1] + ny * o,
+                nx * rng.range(5, 25) * u + rng.normal(0, 8 * u),
+                -rng.range(30, 95) * u,
+                rng.range(1.3, 2.6),
+                rng.range(0.35, 0.85),
+                rng.choice([0.5, 0.35, 0.15]),
+                rng.u() < 0.25 ? 1 : 0,
+                0.7, 22 * u, rng
+              );
+            }
+          }
+
+          // 5. Распад заголовка в искры
+          if (T >= CFG.T_TITLE_OUT[0] + 0.15 && !this.titleBurst) {
+            this.titleBurst = true;
+            for (let i = 0; i < this.titlePtsX.length; i++) {
+              this.sparks.spawnOne(
+                this.titlePtsX[i], this.titlePtsY[i],
+                rng.normal(0, 18 * u), -rng.range(20, 90) * u,
+                rng.range(1.0, 2.2), rng.range(0.4, 0.9),
+                rng.choice([0.55, 0.35, 0.1]),
+                rng.u() < 0.3 ? 1 : 0,
+                1.0, 40 * u, rng
+              );
+            }
+          }
+
+          // 6. Обновление искр
+          this.sparks.update(dt, T, this.curl, 60 * u, 0.55);
+          this.trailSparks.update(dt, T, this.curl, 30 * u, 0.2);
+
+          // 7. Рисуем всё свечение в чистый fxCanvas
+          fxCtx.globalCompositeOperation = "source-over";
+          fxCtx.globalAlpha = 1;
+          fxCtx.fillStyle = "#000";
+          fxCtx.fillRect(0, 0, W, H);
+          fxCtx.globalCompositeOperation = "lighter";
+
+          // Шлейф комет и волны света
+          for (let i = 0; i < tp.length; i++) {
+            const p = tp[i];
+            const q = 1 - (T - p.t) / trailLife;
+            if (q <= 0) continue;
+            this.drawDot(fxCtx, p.x, p.y, p.size, 0, p.col, p.a * q * q);
+          }
+
+          // Искры
+          this.drawSparks(fxCtx, this.trailSparks, 0.85);
+          this.drawSparks(fxCtx, this.sparks, 0.9);
+
+          const envP = this.pulseEnv(T);
+          const breathe = CFG.BREATH_SCALE * Math.sin((TAU * T) / CFG.BREATH_PERIOD) * easeInOutSine((T - CFG.T_FILL[0]) / 2);
+          const sway = CFG.SWAY_ANGLE * Math.sin((TAU * (T - CFG.T_FILL[0])) / CFG.SWAY_PERIOD) * easeInOutSine((T - CFG.T_FILL[0]) / 3);
+          const ca = Math.cos(sway);
+          const sa = Math.sin(sway);
+          const Fp = 3.2 * this.halfW;
+          const tr = this.titleReveal(T);
+          const co = this._curlOut;
+          const tFadeW = wave !== null ? 1 - easeInCubic((T - CFG.T_DRAW[1]) / (CFG.T_MEET_WAVE * 1.25)) : 0;
+          const invBoxW = 1 / (this.title.boxW * 0.62);
+          const invBoxH = 1 / (this.title.boxH * 0.92);
+          const yShift = 0.04 * this.halfH;
+
+          for (let i = 0; i < this.N; i++) {
+            const age = T - P.tb[i];
+            if (age < 0) continue;
+
+            const isOutline = P.kind[i] === 0;
+            const btVal = this.beat(T - P.r[i] * CFG.PULSE_RIPPLE);
+            const scale = 1 + breathe + CFG.PULSE_SCALE * envP * btVal;
+            const x3 = P.hx[i] * ca + P.hz[i] * sa;
+            const z3 = -P.hx[i] * sa + P.hz[i] * ca;
+            const persp = Fp / (Fp + z3);
+            let x = x3 * persp * scale;
+            let y = P.hy[i] * persp * scale;
+
+            this.curl.eval(P.hx[i], P.hy[i], T * 0.6, co);
+            x += co[0] * CFG.DRIFT_PX * u;
+            y += co[1] * CFG.DRIFT_PX * u;
+
+            const k = 1 - easeOutExpo(age / (isOutline ? 1.1 : 1.0));
+            x += P.b0x[i] * k;
+            y += P.b0y[i] * k;
+
+            const d = (T - P.td[i]) / 0.5;
+            y -= easeInCubic(d) * 28 * u;
+            const fade = 1 - easeInOutCubic(d);
+            if (fade <= 0.01) continue;
+
+            // Спавн искр при растворении
+            if (T >= P.td[i] && !this.dissolved[i]) {
+              this.dissolved[i] = 1;
+              if (P.spark[i]) {
+                const px = cx + x;
+                const py = cy + y;
+                this.sparks.spawnOne(
+                  px, py,
+                  rng.normal(0, 10 * u) + (px - cx) * 0.08,
+                  -rng.range(15, 60) * u,
+                  rng.range(1.2, 2.4), rng.range(0.2, 0.5),
+                  Math.min(Math.floor(P.size[i] / 2), 2),
+                  P.ramp[i], 1.0, 75 * u, rng
+                );
+              }
+            }
+
+            const app = easeOutExpo(age / (isOutline ? 0.45 : 0.8));
+            let heat = isOutline
+              ? Math.exp(-age / 0.55)
+              : 0.55 * Math.exp(-age / 0.45);
+            const tw = 1 + CFG.TWINKLE * Math.sin(P.twW[i] * T + P.twP[i]);
+            let gl = P.glint[i] ? Math.pow(Math.max(0, Math.sin(P.glW[i] * T + P.glP[i])), 40) : 0;
+            heat += gl * 0.9 + (d > 0 ? Math.exp(-d * 5) * 0.8 : 0);
+
+            if (wave !== null && isOutline) {
+              const dw = (P.d[i] - wave) / 0.07;
+              const wv = Math.exp(-dw * dw) * tFadeW;
+              heat += wv;
+              gl += wv * 1.2;
+            }
+
+            let b = P.alpha[i] * app * tw * fade * (1 + 0.6 * gl) * (1 + 0.22 * envP * btVal) * persp * persp;
+            if (tr > 0) {
+              const ex = Math.pow(x * invBoxW, 2) + Math.pow((y + yShift) * invBoxH, 2);
+              b *= 1 - 0.62 * tr * Math.exp(-ex);
+            }
+            if (b <= 0.015) continue;
+
+            const ci = Math.max(0, Math.min(NC - 1, Math.round(P.baseC[i] + (NC - 1 - P.baseC[i]) * clamp01(heat))));
+            const slot = this.txtSlots[P.variant[i]][P.ramp[i]][P.size[i]][ci];
+            fxCtx.globalAlpha = Math.pow(Math.min(1, b * 0.82), 1.15);
+            fxCtx.drawImage(this.txtAtlas, slot.sx, slot.sy, slot.w, slot.h, cx + x - slot.hw, cy + y - slot.hh, slot.w, slot.h);
+          }
+
+          // 8. Пыль вокруг сердца
+          const dustEnv = envWindow(T, CFG.T_SPARKS[0] - 0.3, CFG.T_TOTAL, 1.6, 1.8);
+          if (dustEnv > 0) {
+            const D = this.dust;
+            const dt_ = T - CFG.T_SPARKS[0];
+            const span = 2.6 * this.halfH * 1.1;
+            const halfSpan = span / 2;
+            for (let i = 0; i < D.x.length; i++) {
+              const ry = (((D.y[i] - D.v[i] * dt_ + halfSpan) % span) + span) % span - halfSpan;
+              const rx = D.x[i] + Math.sin(dt_ * 0.7 + D.p[i]) * 6 * u;
+              let b = D.a[i] * dustEnv * (0.6 + 0.4 * Math.sin(D.w[i] * T + D.p[i]));
+              b *= clamp01(1 - Math.pow(Math.abs(ry) / halfSpan, 6));
+              if (b > 0.01) this.drawDot(fxCtx, cx + rx, cy + ry, D.s[i], D.ramp[i], 6, b);
+            }
+          }
+
+          // 9. Головы комет и вспышка встречи
+          if (hb > 0.003) {
+            const hs = this.headSprite;
+            fxCtx.globalAlpha = Math.min(1, hb);
+            for (const hp of heads) {
+              fxCtx.drawImage(hs.canvas, hp[0] - hs.r, hp[1] - hs.r);
+            }
+          }
+          const fl = this.meetFlash(T);
+          if (fl > 0.01) {
+            const fs = this.flashSprite;
+            fxCtx.globalAlpha = Math.min(1, fl);
+            fxCtx.drawImage(fs.canvas, bottomX - fs.r, bottomY - fs.r);
+          }
+          fxCtx.globalAlpha = 1;
+
+          // 10. Постобработка: фон → fxCanvas → bloom + розовое пятно → заголовок
+          ctx.globalCompositeOperation = "source-over";
+          ctx.globalAlpha = 1;
+          ctx.drawImage(this.bgPlate, 0, 0);
+
+          // Мягко притемняем свечение под надписью
+          ctx.globalCompositeOperation = "lighter";
+          ctx.drawImage(this.fxCanvas, 0, 0);
+
+          // 3-уровневый bloom по fxCanvas (не засвечивает тёмный фон!)
+          const { b1, b1ctx, b2, b2ctx, b3, b3ctx, bw, bh } = this;
+          b1ctx.globalCompositeOperation = "source-over";
+          b1ctx.globalAlpha = 1;
+          b1ctx.clearRect(0, 0, bw, bh);
+          b1ctx.drawImage(this.fxCanvas, 0, 0, bw, bh);
+
+          b2ctx.globalCompositeOperation = "source-over";
+          b2ctx.clearRect(0, 0, b2.width, b2.height);
+          b2ctx.drawImage(b1, 0, 0, b2.width, b2.height);
+
+          b3ctx.globalCompositeOperation = "source-over";
+          b3ctx.clearRect(0, 0, b3.width, b3.height);
+          b3ctx.drawImage(b2, 0, 0, b3.width, b3.height);
+
+          b2ctx.globalCompositeOperation = "lighter";
+          b2ctx.globalAlpha = CFG.BLOOM_WEIGHTS[2];
+          b2ctx.drawImage(b3, 0, 0, b2.width, b2.height);
+
+          b1ctx.globalCompositeOperation = "lighter";
+          b1ctx.globalAlpha = CFG.BLOOM_WEIGHTS[1];
+          b1ctx.drawImage(b2, 0, 0, bw, bh);
+
+          // Пульсирующее розовое пятно за сердцем
+          const envFill = easeInOutSine((T - CFG.T_FILL[0]) / 3.0) * (1 - easeInOutCubic((T - CFG.T_DISSOLVE[0]) / 1.6));
+          if (envFill > 0.002) {
+            const btNow = this.beat(T);
+            const g = CFG.GLOW_SPOT * envFill * (0.65 + 0.35 * envP * Math.min(1, btNow));
+            const k = 1 + 0.03 * envP * btNow;
+            const sw = bw * k;
+            const sh = bh * k;
+            b1ctx.globalCompositeOperation = "lighter";
+            b1ctx.globalAlpha = Math.min(1, g);
+            b1ctx.drawImage(this.spot, (bw - sw) / 2, (bh - sh) / 2, sw, sh);
+          }
+
+          ctx.globalCompositeOperation = "lighter";
+          ctx.globalAlpha = CFG.BLOOM_GAIN * CFG.BLOOM_WEIGHTS[0] * 1.9;
+          ctx.drawImage(b1, 0, 0, W, H);
+
+          // 11. Двухстрочный заголовок "I Love you / Darina"
+          if (tr > 0.002) {
+            const tObj = this.title;
+            ctx.globalCompositeOperation = "source-over";
+            ctx.globalAlpha = 0.82 * tr;
+            ctx.drawImage(tObj.shadow, tObj.posX, tObj.posY);
+
+            ctx.globalCompositeOperation = "lighter";
+            const out = 1 - easeInOutCubic((T - CFG.T_TITLE_OUT[0]) / (CFG.T_TITLE_OUT[1] - CFG.T_TITLE_OUT[0]));
+            const n = tObj.letters.length;
+            const span = CFG.T_TITLE_IN[1] - CFG.T_TITLE_IN[0] - 0.75;
+            const pLast = (T - CFG.T_TITLE_IN[0] - span) / 0.75;
+
+            if (out >= 0.999 && pLast >= 1.6) {
+              ctx.globalAlpha = 1;
+              ctx.drawImage(tObj.full, tObj.posX, tObj.posY);
+            } else {
+              for (let i = 0; i < n; i++) {
+                const l = tObj.letters[i];
+                const p = (T - CFG.T_TITLE_IN[0] - (span * i) / Math.max(1, n - 1)) / 0.75;
+                const a = easeOutCubic(p) * out;
+                if (a <= 0.003) continue;
+                const rise = (1 - easeOutExpo(p)) * 0.12 * tObj.fs;
+                ctx.globalAlpha = Math.min(1, a * (0.8 + 1.2 * (1 - easeOutCubic(p))));
+                ctx.drawImage(l.glow, tObj.posX + l.x, tObj.posY + l.y + rise);
+                ctx.globalAlpha = Math.min(1, a * 0.88);
+                ctx.drawImage(l.col, tObj.posX + l.x, tObj.posY + l.y + rise);
+              }
+            }
+
+            // Световой блик по буквам
+            const sp = (T - CFG.T_SHINE[0]) / (CFG.T_SHINE[1] - CFG.T_SHINE[0]);
+            if (sp > 0 && sp < 1) {
+              const e = easeInOutCubic(sp);
+              const bx = -tObj.bandW + e * (tObj.W2 + tObj.bandW);
+              const sBuf = tObj.shineBuf;
+              const sCtx = sBuf.getContext("2d");
+              sCtx.globalCompositeOperation = "source-over";
+              sCtx.clearRect(0, 0, tObj.W2, tObj.H2);
+              sCtx.drawImage(tObj.band, bx, 0);
+              sCtx.globalCompositeOperation = "destination-in";
+              sCtx.drawImage(tObj.mask, 0, 0);
+              ctx.globalCompositeOperation = "lighter";
+              ctx.globalAlpha = Math.min(1, out * Math.sqrt(Math.sin(Math.PI * sp)));
+              ctx.drawImage(sBuf, tObj.posX, tObj.posY);
+            }
+          }
+
+          // 12. Плавное появление в начале и затухание в конце
+          const m =
+            (1 - easeInOutCubic((T - CFG.T_FADE_OUT[0]) / (CFG.T_FADE_OUT[1] - CFG.T_FADE_OUT[0]))) *
+            easeInOutSine(T / 0.6);
+          if (m < 0.999) {
+            ctx.globalCompositeOperation = "source-over";
+            ctx.globalAlpha = 1 - Math.max(0, m);
+            ctx.fillStyle = "#000";
+            ctx.fillRect(0, 0, W, H);
+          }
+          ctx.globalAlpha = 1;
+        }
+      }
+
+      // ──────────────────────────────────────────────────────────────
+      // Запуск и управление
+      // ──────────────────────────────────────────────────────────────
+      const canvas = document.getElementById("c");
+      const fpsEl = document.getElementById("fps");
+      const btnPause = document.getElementById("btnPause");
+      const btnRestart = document.getElementById("btnRestart");
+      const btnFull = document.getElementById("btnFull");
+
+      const app = new LoveApp(canvas);
+
+      let resizeTimer = null;
+      window.addEventListener("resize", () => {
+        clearTimeout(resizeTimer);
+        resizeTimer = setTimeout(() => app.resize(), 120);
+      });
+
+      const togglePause = () => {
+        app.paused = !app.paused;
+        btnPause.textContent = app.paused ? "▶" : "❚❚";
+      };
+
+      const restart = () => {
+        app.paused = false;
+        btnPause.textContent = "❚❚";
+        app.reset();
+      };
+
+      const toggleFull = () => {
+        if (!document.fullscreenElement) {
+          document.documentElement.requestFullscreen?.().catch(() => {});
+        } else {
+          document.exitFullscreen?.().catch(() => {});
+        }
+      };
+
+      btnPause.addEventListener("click", togglePause);
+      btnRestart.addEventListener("click", restart);
+      btnFull.addEventListener("click", toggleFull);
+
+      // Показать ненавязчивые кнопки при касании/движении на мобильных
+      let uiTimer = null;
+      const flashUI = () => {
+        document.body.classList.add("show-ui");
+        clearTimeout(uiTimer);
+        uiTimer = setTimeout(() => document.body.classList.remove("show-ui"), 2500);
+      };
+      window.addEventListener("pointermove", flashUI, { passive: true });
+      window.addEventListener("touchstart", flashUI, { passive: true });
+
+      window.addEventListener("keydown", (e) => {
+        if (e.code === "Space") {
+          e.preventDefault();
+          restart();
+        } else if (e.key === "p" || e.key === "P" || e.key === "з" || e.key === "З") {
+          togglePause();
+        } else if (e.key === "f" || e.key === "F" || e.key === "а" || e.key === "А") {
+          toggleFull();
+        } else if (e.key === "d" || e.key === "D") {
+          app.showFps = !app.showFps;
+          fpsEl.classList.toggle("visible", app.showFps);
+        }
+      });
+
+      let last = performance.now();
+      let fpsSmooth = 60;
+      const tick = (now) => {
+        const dt = Math.min((now - last) / 1000, 1 / 20);
+        last = now;
+        const t0 = performance.now();
+        app.step(dt);
+        const ms = performance.now() - t0;
+        if (dt > 0) fpsSmooth = fpsSmooth * 0.9 + (1 / dt) * 0.1;
+        if (app.showFps) {
+          fpsEl.textContent = `${fpsSmooth.toFixed(1)} fps  ${ms.toFixed(1)} ms  ${app.W}x${app.H}  t=${app.T.toFixed(2)}s`;
+        }
+        requestAnimationFrame(tick);
+      };
+
+      // Для отладки/скриншотов через ?t=11.6 (если нужно быстро открыть нужный кадр)
+      const params = new URLSearchParams(location.search);
+      const jumpT = parseFloat(params.get("t"));
+      if (!Number.isNaN(jumpT) && jumpT >= 0) {
+        const steps = Math.round(jumpT * 60);
+        for (let i = 0; i < steps; i++) {
+          app.T += 1 / 60;
+          app.render(app.T, 1 / 60);
+        }
+        if (params.get("pause") === "1") {
+          app.paused = true;
+          btnPause.textContent = "▶";
+        }
+      }
+
+      requestAnimationFrame(tick);
+    })();
+  </script>
+</body>
+</html>
